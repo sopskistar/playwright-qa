@@ -1,101 +1,73 @@
 # Playwright QA Automation
 
-A UI automation testing project built with Playwright and TypeScript.
+A Playwright and TypeScript browser-automation practice project against [SauceDemo](https://www.saucedemo.com/). It exercises login behavior, product sorting, and cart flows; it is **not** an application backend or an authentication-service implementation.
 
-## Project Overview
+## Project overview and coverage
 
-This project demonstrates automated end-to-end testing of the SauceDemo web application.
+- **Authentication:** valid-user login, locked-out account, and invalid credentials.
+- **Products:** product interaction and ascending-price sorting.
+- **Cart:** add a product, inspect the cart, and verify the expected item.
+- **Framework:** Node.js, TypeScript, `@playwright/test`.
+- **Browser projects configured:** Chromium, Firefox, and WebKit.
+- **Previously documented full test run:** 30 passed, 0 failed, 0 flaky, 0 skipped, approximately 45 seconds. This is the README's reported checkpoint, **not a fresh run verified by this documentation update**.
 
-The test suite covers authentication, product functionality, sorting, and shopping cart workflows.
+## Authentication: components and request flow
 
-## Test Coverage
+**This repo tests SauceDemo's visible login outcomes; it does not own or implement SauceDemo's authentication backend.**
 
-### Authentication
-- Valid user login
-- Locked-out user login
-- Invalid credentials
+1. A Playwright `page` opens `https://www.saucedemo.com/`.
+2. Browser locators fill `[data-test="username"]` and `[data-test="password"]`.
+3. Clicking the **Login** button lets the **SauceDemo website** process the form; its network requests and server-side validation are not intercepted or inspected by this suite.
+4. Successful login is asserted by the browser URL matching `inventory.html` and, in `tests/login.spec.ts`, the page heading **Products**.
+5. Locked-out and invalid-user scenarios assert that `[data-test="error"]` appears with the expected error text.
+6. Other tests repeat the form-login step before checking catalog/cart actions. `tests/helpers.ts` provides a reusable `loginAsStandardUser(page)` helper.
 
-### Products
-- Product sorting by price
-- Product interactions
+### Relevant code
 
-### Shopping Cart
-- Add product to cart
-- Verify product appears in cart
-- Cart validation
+```ts
+await page.goto('https://www.saucedemo.com/');
+await page.locator('[data-test="username"]').fill('standard_user');
+await page.locator('[data-test="password"]').fill('secret_sauce');
+await page.getByRole('button', { name: 'Login' }).click();
+await expect(page).toHaveURL(/inventory.html/);
+```
 
-## Test Framework
+**Credentials and tokens:**
+- The test source contains SauceDemo's **public demonstration credentials** (`standard_user` / `secret_sauce`) and separate negative-test values (`locked_out_user`, `invalid_user`, `wrong_password`). These are demo fixtures, **not production credentials**.
+- The test files do **not** use `process.env` for login credentials or read a password from a secret manager. The `playwright.config.ts` file contains commented-out `dotenv` setup; that is not an active credential-loading mechanism.
+- The test code does **not** request, parse, store, refresh, or attach OAuth/JWT/access tokens; it does not save Playwright `storageState` or manually manage cookies. The SauceDemo site's **internal session/cookie or token implementation cannot be established from these tests**.
+- Do not substitute actual personal credentials into tracked test files. If extending this project, inject non-demo secrets via environment variables or CI secrets, and never log them.
 
-- Playwright
-- TypeScript
-- Node.js
+**Primary evidence:** [Login tests](tests/login.spec.ts) · [Login helper](tests/helpers.ts) · [Other user journeys](tests/example.spec.ts) · [Playwright configuration](playwright.config.ts).
 
-## Browsers Tested
+## Running the suite
 
-- Chromium
-- Firefox
-- WebKit
+```bash
+npm ci
+npx playwright install --with-deps
+npx playwright test
+```
 
-## Test Results
+The configuration runs browser projects in Chromium, Firefox, and WebKit; on CI it uses one worker and up to two retries, with HTML reports and tracing on first retry.
 
-Latest full test run:
+## CI and Cloud/DevOps scope
 
-- **30 tests passed**
-- **0 failed**
-- **0 flaky**
-- **0 skipped**
-- Execution time: approximately 45 seconds
+A [GitHub Actions workflow](.github/workflows/playwright.yml) is configured for pushes and pull requests targeting `main` or `master`. It checks out the repository, installs Node.js and dependencies, installs Playwright browsers, runs `npx playwright test`, and uploads the Playwright report artifact for up to 30 days.
 
-## Project Structure
+**What it demonstrates:** Local and workflow-configured browser testing, test assertions, cross-browser project configuration, and reproducible QA practice.
 
-```text
-playwright-qa/
-├── .github/
-│   └── workflows/
-├── tests/
-│   ├── cart.spec.ts
-│   ├── example.spec.ts
-│   ├── helpers.ts
-│   ├── login.spec.ts
-│   └── products.spec.ts
-├── .gitignore
-├── package.json
-├── package-lock.json
-└── playwright.config.ts
-
----
-
-## Cloud Engineering & DevOps
-
-*Evidence-based project scope. This section is deliberately explicit when an app is a scaffold, learning lab or local QA project.*
-
-### Cloud platforms
-- Local Playwright QA project; it is a browser automation suite, **not** a separately hosted cloud application.
-
-### DevOps & CI/CD
-- TypeScript/Playwright tests cover SauceDemo login, sorting, cart and negative cases.
-- Repository contains a GitHub Actions folder; use the Actions run record to substantiate any automatic CI execution.
-
-### Networking & API engineering
-- Browser automation exercises HTTP-backed user journeys; no custom backend API or production DNS configuration is claimed.
-
-### Monitoring & reliability
-- Reported cross-browser test run covers Chromium, Firefox and WebKit, with 30 passing tests at the documented checkpoint.
-- Failure triage and test reproducibility are transferable QA skills, not proof of 24/7 service monitoring.
-
-### Architecture & infrastructure diagram
+**What it does not demonstrate:** A custom identity provider, direct API-auth tests, token-lifecycle validation, an application deployment, cloud infrastructure ownership, 24/7 monitoring, or disaster recovery. A workflow configuration exists, but specific GitHub Actions run outcomes should be verified in the repository's **Actions** tab before claiming successful CI execution.
 
 ```mermaid
 flowchart LR
-  G[GitHub workflow config] --> T[Playwright tests]
-  T --> C[Chromium]
-  T --> F[Firefox]
-  T --> W[WebKit]
-  C --> S[SauceDemo test site]
+  A[GitHub push / PR] --> B[GitHub Actions test job]
+  B --> C[Playwright tests]
+  C --> D[Chromium / Firefox / WebKit]
+  D --> E[SauceDemo public website]
 ```
 
-**Deployment:** Local/CI test automation — no hosted business application
+**Project files:** [Test suite](tests/) · [Playwright config](playwright.config.ts) · [Workflow](.github/workflows/playwright.yml).
 
-**Technical documentation:** [Test suite](tests/) · [Playwright config](playwright.config.ts) · [Workflows](.github/workflows/).
+## Related QA practice
 
-**Limitations:** Do not present automated UI tests as cloud infrastructure ownership.
+For **API test design and Postman assertions, Jira bug reports, and AWS learning labs**, see the separate [qa-practice portfolio](https://github.com/sopskistar/qa-practice). This Playwright repository demonstrates **code-based browser UI automation**, whereas `qa-practice` demonstrates **Postman Collection Runner API assertions and manual Jira-reported interface testing**. Neither repository should be presented as production operations experience.
